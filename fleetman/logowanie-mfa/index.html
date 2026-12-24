@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Logowanie z kodem (MFA) — Fleetman</title>
+<meta name="description" content="Jak dodać drugą metodę logowania (MFA) w Fleetmanie: aplikacja z kodami, YubiKey, Touch ID.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/fleetman/assets/manual.css">
+<style>
+.row{display:flex;gap:12px;border:1px solid var(--border);border-left:5px solid;border-radius:6px;padding:10px 14px;margin:8px 0;background:var(--surface)}
+.num{flex:none;width:26px;height:26px;border-radius:50%;color:#fff;font-weight:700;display:grid;place-items:center;font-size:14px}
+figure.maly{max-width:600px}
+.tab{overflow-x:auto}table{border-collapse:collapse;width:100%}th,td{border:1px solid var(--border);padding:9px 12px;text-align:left;vertical-align:top}th{background:var(--sidebar)}
+</style>
+</head>
+<body>
+<header class="top">
+  <button class="navtoggle" type="button" aria-label="Otwórz menu">☰</button>
+  <a class="brand" href="/fleetman/" aria-label="Strona główna podręcznika Fleetman">
+    <span class="mark">FM</span> Fleetman <small>Podręcznik</small>
+  </a>
+</header>
+
+<div class="wrap">
+  <aside aria-label="Działy podręcznika">
+    <div class="grp">Podręcznik</div>
+    <a href="/fleetman/">🏠 Start</a>
+    <a href="/fleetman/pierwsze-kroki/">🚀 Pierwsze kroki</a>
+    <a href="/fleetman/standard-opisu-ekranow/">📐 Standard ekranów</a>
+    <a href="/fleetman/inwentarz-ekranow/">🗂️ Inwentarz ekranów</a>
+    <a href="/fleetman/logowanie-mfa/" class="active" aria-current="page">🔐 Logowanie z kodem (MFA)</a>
+    <div class="sub">
+      <a href="#przygotuj">Krok 1. Przygotuj telefon</a>
+      <a href="#zaloguj">Krok 2. Zaloguj się jak zwykle</a>
+      <a href="#profil">Krok 3. Otwórz swój profil</a>
+      <a href="#metody">Krok 4. Przejdź do metod logowania</a>
+      <a href="#dodaj">Krok 5. Zacznij dodawanie aplikacji</a>
+      <a href="#qr">Krok 6. Zeskanuj kod QR</a>
+      <a href="#zapasowe">Krok 7. Zapisz kody zapasowe</a>
+      <a href="#kod">Krok 8. Zaloguj się z kodem</a>
+      <a href="#klucz">YubiKey i Touch ID</a>
+      <a href="#klopoty">Coś nie działa</a>
+    </div>
+    <div class="grp">Działy</div>
+    <a href="/fleetman/zadania/">📋 Zadania</a>
+    <a href="/fleetman/windykacja/">⚖️ Windykacja</a>
+    <span class="navi">🚗 Pojazdy <span class="soon">wkrótce</span></span>
+    <span class="navi">👥 Klienci <span class="soon">wkrótce</span></span>
+    <span class="navi">🔑 Wynajem <span class="soon">wkrótce</span></span>
+    <span class="navi">🛠️ Szkody <span class="soon">wkrótce</span></span>
+    <span class="navi">🧾 Faktury i koszty <span class="soon">wkrótce</span></span>
+    <span class="navi">📎 Dokumenty <span class="soon">wkrótce</span></span>
+    <span class="navi">📊 Raporty <span class="soon">wkrótce</span></span>
+    <span class="navi">⚙️ Administracja <span class="soon">wkrótce</span></span>
+  </aside>
+
+  <main>
+    <article class="content">
+<div class="crumb"><a href="/fleetman/">Podręcznik Fleetman</a> › Logowanie z kodem (MFA)</div>
+<h1>Jak włączyć logowanie z kodem (MFA)</h1>
+<p class="lead">Od 15 stycznia 2027 samo hasło nie wystarczy, żeby wejść do Fleetmana. Dodaj wcześniej w telefonie aplikację, która pokazuje jednorazowe kody. Zajmie to około dwóch minut i robisz to raz.</p>
+<p><b>Po co?</b> Gdy ktoś pozna Twoje hasło, i tak nie wejdzie na Twoje konto bez Twojego telefonu.</p>
+<p>Do 15 stycznia logujesz się po staremu, dopóki nie dodasz metody. Instrukcja dotyczy programu w przeglądarce. Na tablecie logujesz się bez zmian.</p>
+<p>Masz YubiKey albo Maca z czytnikiem palca? Przejdź do części <a href="#klucz">YubiKey i Touch ID</a>.</p>
+<h2 id="przygotuj">Krok 1. Przygotuj telefon</h2>
+<div class="row" style="border-left-color:#0284c7"><span class="num" style="background:#0284c7">1</span><div><b>Zainstaluj</b> na telefonie jedną z aplikacji: <b>Google Authenticator</b> albo <b>Microsoft Authenticator</b>. Obie są bezpłatne w App Store i Google Play.</div></div>
+<div class="row" style="border-left-color:#059669"><span class="num" style="background:#059669">2</span><div>Masz iPhone’a? <b>Możesz użyć</b> wbudowanej aplikacji <b>Hasła</b>. Nic wtedy nie instalujesz.</div></div>
+<div class="row" style="border-left-color:#d97706"><span class="num" style="background:#d97706">3</span><div><b>Miej telefon przy sobie</b>. Będzie potrzebny teraz i przy kolejnych logowaniach.</div></div>
+
+<h2 id="zaloguj">Krok 2. Zaloguj się jak zwykle</h2>
+<figure class="maly"><img src="img/01-logowanie.png" width="936" height="752" alt="Krok 2. Zaloguj się jak zwykle"></figure>
+<div class="row" style="border-left-color:#0284c7"><span class="num" style="background:#0284c7">1</span><div><b>Otwórz</b> stronę <b>app.fleetman.com.pl</b> i <b>wpisz</b> swoją nazwę użytkownika.</div></div>
+<div class="row" style="border-left-color:#059669"><span class="num" style="background:#059669">2</span><div><b>Wpisz</b> swoje hasło. Oczko obok pola pokazuje wpisany tekst.</div></div>
+<div class="row" style="border-left-color:#d97706"><span class="num" style="background:#d97706">3</span><div><b>Kliknij</b> „Zaloguj się”. Po zalogowaniu na dole pojawi się krótka podpowiedź o drugiej metodzie. Sama zniknie.</div></div>
+
+<h2 id="profil">Krok 3. Otwórz swój profil</h2>
+<figure><img src="img/03-menu-konta.png" width="1600" height="900" alt="Krok 3. Otwórz swój profil"></figure>
+<div class="row" style="border-left-color:#0284c7"><span class="num" style="background:#0284c7">1</span><div><b>Kliknij</b> ikonę osoby w prawym górnym rogu.</div></div>
+<div class="row" style="border-left-color:#059669"><span class="num" style="background:#059669">2</span><div><b>Wybierz</b> „Mój profil”.</div></div>
+
+<h2 id="metody">Krok 4. Przejdź do metod logowania</h2>
+<figure><img src="img/04-profil.png" width="1600" height="900" alt="Krok 4. Przejdź do metod logowania"></figure>
+<div class="row" style="border-left-color:#0284c7"><span class="num" style="background:#0284c7">1</span><div><b>Kliknij</b> na górnym pasku „Moje metody logowania”.</div></div>
+
+<h2 id="dodaj">Krok 5. Zacznij dodawanie aplikacji</h2>
+<figure><img src="img/05-metody.png" width="1600" height="900" alt="Krok 5. Zacznij dodawanie aplikacji"></figure>
+<div class="row" style="border-left-color:#0284c7"><span class="num" style="background:#0284c7">1</span><div><b>Kliknij</b> „Dodaj aplikację z kodami”.</div></div>
+
+<h2 id="qr">Krok 6. Zeskanuj kod QR</h2>
+<figure><img src="img/06-dodawanie.png" width="1600" height="900" alt="Krok 6. Zeskanuj kod QR"></figure>
+<div class="row" style="border-left-color:#0284c7"><span class="num" style="background:#0284c7">1</span><div><b>Wpisz</b> hasło, którym logujesz się do Fleetmana.</div></div>
+<div class="row" style="border-left-color:#059669"><span class="num" style="background:#059669">2</span><div><b>Zeskanuj</b> kod QR telefonem: otwórz aplikację, dotknij „+” i wybierz skanowanie kodu QR. W Microsoft Authenticator wybierz konto „Inne”.</div></div>
+<div class="row" style="border-left-color:#d97706"><span class="num" style="background:#d97706">3</span><div><b>Przepisz</b> sześć cyfr, które pokazała aplikacja. Zmieniają się co 30 sekund. Gdy czas się kończy, poczekaj na następne.</div></div>
+<div class="row" style="border-left-color:#7e22ce"><span class="num" style="background:#7e22ce">4</span><div><b>Kliknij</b> „Dodaj”.</div></div>
+<p>Aparat nie czyta kodu? W aplikacji wybierz ręczne wpisanie i przepisz „Klucz do ręcznego wpisania” spod kodu QR.</p><p><b>Kod QR na tym zrzucie to przykład. Nie skanuj go.</b> Zeskanuj ten, który program pokaże Tobie.</p>
+<h2 id="zapasowe">Krok 7. Zapisz kody zapasowe</h2>
+<figure><img src="img/07-kody-zapasowe.png" width="1600" height="900" alt="Krok 7. Zapisz kody zapasowe"></figure>
+<div class="row" style="border-left-color:#0284c7"><span class="num" style="background:#0284c7">1</span><div><b>Zapisz</b> wszystkie kody: wydrukuj je albo przepisz i schowaj w bezpiecznym miejscu. Nie trzymaj ich tylko w telefonie.</div></div>
+<div class="row" style="border-left-color:#059669"><span class="num" style="background:#059669">2</span><div><b>Zaznacz</b> „Kody są zapisane w bezpiecznym miejscu”.</div></div>
+<div class="row" style="border-left-color:#d97706"><span class="num" style="background:#d97706">3</span><div><b>Kliknij</b> „Gotowe”. Program Cię wyloguje. Tak ma być.</div></div>
+<p>Każdy kod zapasowy zadziała jeden raz. Uratuje Cię, gdy zgubisz telefon albo się rozładuje.</p>
+<h2 id="kod">Krok 8. Zaloguj się z kodem</h2>
+<figure class="maly"><img src="img/08-logowanie-kodem.png" width="936" height="500" alt="Krok 8. Zaloguj się z kodem"></figure>
+<div class="row" style="border-left-color:#0284c7"><span class="num" style="background:#0284c7">1</span><div>Zaloguj się nazwą i hasłem jak zwykle, a potem <b>wpisz</b> w tym polu sześć cyfr z aplikacji.</div></div>
+<div class="row" style="border-left-color:#059669"><span class="num" style="background:#059669">2</span><div><b>Kliknij</b> „Zaloguj”. Od teraz tak wygląda każde logowanie.</div></div>
+
+<div class="callout tip"><p><strong>Co robić, jak żyć</strong></p><p>Nie zakładaj, że telefon zawsze będzie przy Tobie → zapisz kody zapasowe na papierze albo dodaj drugą metodę.</p><p>Nie zakładaj, że 15 stycznia znajdziesz na to spokojną chwilę → dodaj aplikację teraz, zajmie to około dwóch minut.</p><p>Nie zakładaj, że ktoś z firmy może poprosić o Twój kod → nie podawaj nikomu kodów ani zapasowych, ani z aplikacji. Administrator ich nie potrzebuje.</p></div>
+<h2 id="klucz">Masz YubiKey albo Maca z Touch ID?</h2>
+<p>Możesz dodać je oprócz aplikacji. Zrób to w tym samym miejscu: <b>Mój profil → Moje metody logowania</b>. Wejdź do programu pod adresem <b>app.fleetman.com.pl</b>. Klucz działa tylko pod adresem, pod którym go dodasz.</p>
+<div class="tab"><table><tr><th>Co masz</th><th>Co kliknąć</th><th>Co zrobić</th></tr>
+<tr><td>YubiKey</td><td>„Dodaj klucz bezpieczeństwa”</td><td>Wpisz hasło i kliknij „Dalej”. Włóż klucz do portu USB, kliknij „Odczytaj klucz”, dotknij klucza, gdy zacznie migać, i kliknij „Dodaj”.</td></tr>
+<tr><td>Mac z Touch ID</td><td>„Dodaj klucz dostępu (Touch ID)”</td><td>Wpisz hasło i kliknij „Dalej”. Kliknij „Użyj Touch ID”, przyłóż palec i kliknij „Dodaj”. Potem zalogujesz się też samym palcem: kliknij „Zaloguj kluczem dostępu” na stronie logowania.</td></tr></table></div>
+<p>Masz już dodaną metodę? Program może wtedy poprosić o kod z niej zamiast o hasło.</p>
+<h2 id="klopoty">Coś nie działa</h2><div class="tab"><table><tr><th>Co się dzieje</th><th>Co zrobić</th></tr>
+<tr><td>Program odrzuca kod</td><td>Poczekaj na nowy kod i wpisz go od razu. Jeśli dalej nie działa, włącz w telefonie automatyczne ustawianie daty i godziny.</td></tr>
+<tr><td>Pięć razy wpisałeś lub wpisałaś zły kod</td><td>Kody z aplikacji są zablokowane na 15 minut. Poczekaj albo użyj kodu zapasowego.</td></tr>
+<tr><td>Nie masz telefonu przy sobie</td><td>W polu na kod wpisz jeden z kodów zapasowych.</td></tr>
+<tr><td>Masz nowy telefon, stary jeszcze działa</td><td>Dodaj aplikację na nowym telefonie tak samo jak za pierwszym razem, a starą metodę zaznacz na liście i kliknij „Usuń”.</td></tr>
+<tr><td>Nie masz telefonu ani kodów zapasowych</td><td>Poproś administratora Fleetmana, żeby zresetował Twoje metody logowania. Potem dodaj metodę od nowa.</td></tr></table></div>
+    </article>
+  </main>
+</div>
+
+<footer>
+  <span>Fleetman · podręcznik użytkownika</span><span class="dot">·</span>
+  <a href="/fleetman/">Wszystkie rozdziały</a>
+</footer>
+<script src="/fleetman/assets/manual.js"></script>
+</body>
+</html>
