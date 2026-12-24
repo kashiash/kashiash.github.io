@@ -43,7 +43,8 @@ figure.maly{max-width:600px}
       <a href="#qr">Krok 6. Zeskanuj kod QR</a>
       <a href="#zapasowe">Krok 7. Zapisz kody zapasowe</a>
       <a href="#kod">Krok 8. Zaloguj się z kodem</a>
-      <a href="#klucz">YubiKey i Touch ID</a>
+      <a href="#klucz">YubiKey</a>
+      <a href="#touch">Touch ID na Macu</a>
       <a href="#klopoty">Coś nie działa</a>
     </div>
     <div class="grp">Działy</div>
@@ -66,7 +67,7 @@ figure.maly{max-width:600px}
 <p class="lead">Od 15 stycznia 2027 samo hasło nie wystarczy, żeby wejść do Fleetmana. Dodaj wcześniej w telefonie aplikację, która pokazuje jednorazowe kody. Zajmie to około dwóch minut i robisz to raz.</p>
 <p><b>Po co?</b> Gdy ktoś pozna Twoje hasło, i tak nie wejdzie na Twoje konto bez Twojego telefonu.</p>
 <p>Do 15 stycznia logujesz się po staremu, dopóki nie dodasz metody. Instrukcja dotyczy programu w przeglądarce. Na tablecie logujesz się bez zmian.</p>
-<p>Masz YubiKey albo Maca z czytnikiem palca? Przejdź do części <a href="#klucz">YubiKey i Touch ID</a>.</p>
+<p>Masz YubiKey albo Maca z czytnikiem palca? Przejdź do części <a href="#klucz">YubiKey</a> albo <a href="#touch">Touch ID na Macu</a>.</p>
 <h2 id="przygotuj">Krok 1. Przygotuj telefon</h2>
 <div class="row" style="border-left-color:#0284c7"><span class="num" style="background:#0284c7">1</span><div><b>Zainstaluj</b> na telefonie jedną z aplikacji: <b>Google Authenticator</b> albo <b>Microsoft Authenticator</b>. Obie są bezpłatne w App Store i Google Play.</div></div>
 <div class="row" style="border-left-color:#059669"><span class="num" style="background:#059669">2</span><div>Masz iPhone’a? <b>Możesz użyć</b> wbudowanej aplikacji <b>Hasła</b>. Nic wtedy nie instalujesz.</div></div>
@@ -110,12 +111,49 @@ figure.maly{max-width:600px}
 <div class="row" style="border-left-color:#059669"><span class="num" style="background:#059669">2</span><div><b>Kliknij</b> „Zaloguj”. Od teraz tak wygląda każde logowanie.</div></div>
 
 <div class="callout tip"><p><strong>Co robić, jak żyć</strong></p><p>Nie zakładaj, że telefon zawsze będzie przy Tobie → zapisz kody zapasowe na papierze albo dodaj drugą metodę.</p><p>Nie zakładaj, że 15 stycznia znajdziesz na to spokojną chwilę → dodaj aplikację teraz, zajmie to około dwóch minut.</p><p>Nie zakładaj, że ktoś z firmy może poprosić o Twój kod → nie podawaj nikomu kodów ani zapasowych, ani z aplikacji. Administrator ich nie potrzebuje.</p></div>
-<h2 id="klucz">Masz YubiKey albo Maca z Touch ID?</h2>
-<p>Możesz dodać je oprócz aplikacji. Zrób to w tym samym miejscu: <b>Mój profil → Moje metody logowania</b>. Wejdź do programu pod adresem <b>app.fleetman.com.pl</b>. Klucz działa tylko pod adresem, pod którym go dodasz.</p>
-<div class="tab"><table><tr><th>Co masz</th><th>Co kliknąć</th><th>Co zrobić</th></tr>
-<tr><td>YubiKey</td><td>„Dodaj klucz bezpieczeństwa”</td><td>Wpisz hasło i kliknij „Dalej”. Włóż klucz do portu USB, kliknij „Odczytaj klucz”, dotknij klucza, gdy zacznie migać, i kliknij „Dodaj”.</td></tr>
-<tr><td>Mac z Touch ID</td><td>„Dodaj klucz dostępu (Touch ID)”</td><td>Wpisz hasło i kliknij „Dalej”. Kliknij „Użyj Touch ID”, przyłóż palec i kliknij „Dodaj”. Potem zalogujesz się też samym palcem: kliknij „Zaloguj kluczem dostępu” na stronie logowania.</td></tr></table></div>
-<p>Masz już dodaną metodę? Program może wtedy poprosić o kod z niej zamiast o hasło.</p>
+<h2 id="klucz">YubiKey</h2><p>YubiKey to mały klucz USB. Przy logowaniu dotykasz go zamiast przepisywać kod. Najpierw zrób kroki 2–4 z góry strony: zaloguj się i otwórz „Moje metody logowania”.</p><p>Wchodź do programu zawsze pod adresem <b>app.fleetman.com.pl</b>. Klucz działa tylko pod adresem, pod którym go dodasz.</p><h3 id="yubikey-1">YubiKey, krok 1. Zacznij dodawanie</h3>
+<figure><img src="img/yubikey-1-przycisk-jarzyna.png" width="1600" height="900" alt="YubiKey, krok 1. Zacznij dodawanie"></figure>
+<div class="row" style="border-left-color:#0284c7"><span class="num" style="background:#0284c7">1</span><div><b>Kliknij</b> „Dodaj klucz bezpieczeństwa”.</div></div>
+
+<h3 id="yubikey-2">YubiKey, krok 2. Potwierdź hasłem</h3>
+<figure><img src="img/yubikey-2-haslo-jarzyna.png" width="1600" height="900" alt="YubiKey, krok 2. Potwierdź hasłem"></figure>
+<div class="row" style="border-left-color:#0284c7"><span class="num" style="background:#0284c7">1</span><div><b>Wpisz</b> hasło, którym logujesz się do Fleetmana.</div></div>
+<div class="row" style="border-left-color:#059669"><span class="num" style="background:#059669">2</span><div><b>Kliknij</b> „Dalej”.</div></div>
+<p>Masz już dodaną inną metodę? Program może zamiast hasła poprosić o jej potwierdzenie.</p>
+<h3 id="yubikey-3">YubiKey, krok 3. Odczytaj klucz</h3>
+<figure><img src="img/yubikey-3-klucz-jarzyna.png" width="1600" height="900" alt="YubiKey, krok 3. Odczytaj klucz"></figure>
+<div class="row" style="border-left-color:#0284c7"><span class="num" style="background:#0284c7">1</span><div><b>Włóż</b> YubiKey do portu USB, <b>kliknij</b> „Odczytaj klucz” i <b>dotknij</b> klucza, gdy zacznie migać. Jeśli przeglądarka poprosi o PIN klucza, wpisz go.</div></div>
+<div class="row" style="border-left-color:#059669"><span class="num" style="background:#059669">2</span><div><b>Wpisz</b> nazwę, po której rozpoznasz klucz, na przykład „YubiKey przy kluczach”.</div></div>
+<div class="row" style="border-left-color:#d97706"><span class="num" style="background:#d97706">3</span><div><b>Poczekaj</b> na napis „Klucz jest gotowy” i <b>kliknij</b> „Dodaj”.</div></div>
+<p>Na zrzucie z wersji pokazowej widać adres „localhost”. U Ciebie będzie tam adres Fleetmana.</p><p>To Twoja pierwsza metoda? Program pokaże kody zapasowe. Zapisz je tak jak w <a href="#zapasowe">kroku 7</a>. Potem Cię wyloguje.</p>
+<h3 id="yubikey-4">YubiKey, krok 4. Zaloguj się kluczem</h3>
+<figure class="maly"><img src="img/yubikey-4-logowanie-jarzyna.png" width="936" height="564" alt="YubiKey, krok 4. Zaloguj się kluczem"></figure>
+<div class="row" style="border-left-color:#0284c7"><span class="num" style="background:#0284c7">1</span><div>Zaloguj się nazwą i hasłem, a potem <b>kliknij</b> „Użyj klucza bezpieczeństwa (YubiKey)” i <b>dotknij</b> klucza. Pole na kod zostaw puste.</div></div>
+
+<h2 id="touch">Touch ID na Macu</h2><p>Touch ID to czytnik palca w Macu. Po dodaniu zalogujesz się bez wpisywania hasła. Najpierw zrób kroki 2–4 z góry strony: zaloguj się i otwórz „Moje metody logowania”.</p><p>Wchodź do programu zawsze pod adresem <b>app.fleetman.com.pl</b>. Klucz działa tylko pod adresem, pod którym go dodasz.</p><h3 id="touch-1">Touch ID, krok 1. Zacznij dodawanie</h3>
+<figure><img src="img/touch-1-przycisk-jarzyna.png" width="1600" height="900" alt="Touch ID, krok 1. Zacznij dodawanie"></figure>
+<div class="row" style="border-left-color:#0284c7"><span class="num" style="background:#0284c7">1</span><div><b>Kliknij</b> „Dodaj klucz dostępu (Touch ID)”.</div></div>
+
+<h3 id="touch-2">Touch ID, krok 2. Potwierdź hasłem</h3>
+<figure><img src="img/touch-2-haslo-jarzyna.png" width="1600" height="900" alt="Touch ID, krok 2. Potwierdź hasłem"></figure>
+<div class="row" style="border-left-color:#0284c7"><span class="num" style="background:#0284c7">1</span><div><b>Wpisz</b> hasło, którym logujesz się do Fleetmana.</div></div>
+<div class="row" style="border-left-color:#059669"><span class="num" style="background:#059669">2</span><div><b>Kliknij</b> „Dalej”.</div></div>
+<p>Masz już dodaną inną metodę? Program może zamiast hasła poprosić o jej potwierdzenie.</p>
+<h3 id="touch-3">Touch ID, krok 3. Przyłóż palec</h3>
+<figure><img src="img/touch-3-klucz-jarzyna.png" width="1600" height="900" alt="Touch ID, krok 3. Przyłóż palec"></figure>
+<div class="row" style="border-left-color:#0284c7"><span class="num" style="background:#0284c7">1</span><div><b>Kliknij</b> „Użyj Touch ID” i <b>przyłóż</b> palec do czytnika. Mac zapyta, czy zapisać klucz dostępu. Zgódź się.</div></div>
+<div class="row" style="border-left-color:#059669"><span class="num" style="background:#059669">2</span><div><b>Wpisz</b> nazwę, po której rozpoznasz komputer, na przykład „MacBook w biurze”.</div></div>
+<div class="row" style="border-left-color:#d97706"><span class="num" style="background:#d97706">3</span><div><b>Poczekaj</b> na napis „Klucz jest gotowy” i <b>kliknij</b> „Dodaj”.</div></div>
+<p>Na zrzucie z wersji pokazowej widać adres „localhost”. U Ciebie będzie tam adres Fleetmana.</p><p>To Twoja pierwsza metoda? Program pokaże kody zapasowe. Zapisz je tak jak w <a href="#zapasowe">kroku 7</a>. Potem Cię wyloguje.</p>
+<h3 id="touch-5">Touch ID, krok 4. Zaloguj się samym palcem</h3>
+<figure class="maly"><img src="img/touch-5-bez-hasla-jarzyna.png" width="936" height="752" alt="Touch ID, krok 4. Zaloguj się samym palcem"></figure>
+<div class="row" style="border-left-color:#0284c7"><span class="num" style="background:#0284c7">1</span><div><b>Kliknij</b> „Zaloguj kluczem dostępu” i <b>przyłóż</b> palec. Nazwy i hasła nie wpisujesz.</div></div>
+
+<h3 id="touch-4">Zaczynasz od nazwy i hasła? Też potwierdzisz palcem</h3>
+<figure class="maly"><img src="img/touch-4-logowanie-jarzyna.png" width="936" height="564" alt="Zaczynasz od nazwy i hasła? Też potwierdzisz palcem"></figure>
+<div class="row" style="border-left-color:#0284c7"><span class="num" style="background:#0284c7">1</span><div>Po wpisaniu nazwy i hasła <b>kliknij</b> przycisk Touch ID i <b>przyłóż</b> palec. Pole na kod zostaw puste.</div></div>
+
+
 <h2 id="klopoty">Coś nie działa</h2><div class="tab"><table><tr><th>Co się dzieje</th><th>Co zrobić</th></tr>
 <tr><td>Program odrzuca kod</td><td>Poczekaj na nowy kod i wpisz go od razu. Jeśli dalej nie działa, włącz w telefonie automatyczne ustawianie daty i godziny.</td></tr>
 <tr><td>Pięć razy wpisałeś lub wpisałaś zły kod</td><td>Kody z aplikacji są zablokowane na 15 minut. Poczekaj albo użyj kodu zapasowego.</td></tr>
