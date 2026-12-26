@@ -1,14 +1,14 @@
 ---
 layout: post
 title: "Jak dodać do XAF Blazor dashboardy, które buduje asystent AI"
-description: "Użytkownik pisze „zrób mi dashboard floty”, a asystent otwiera DashboardView z listami, które filtrują się nawzajem. Szukanie powiązań w metadanych, narzędzie dla modelu, budowa widoku, filtry i błędy z pierwszej wersji."
+description: "Użytkownik pisze „zrób mi dashboard floty”, a asystent otwiera DashboardView z listami i wykresami, które filtrują się nawzajem. Powiązania z metadanych, narzędzie dla modelu, wykresy, kliknięcie słupka i błędy z testów."
 date: 2026-12-26
 categories: xaf blazor devexpress ai
 ---
 
-<!-- DO UZUPEŁNIENIA 1: obrazek nagłówkowy /assets/images/xaf-ai-dashboardy.png, bez prawdziwych danych -->
+![Kliknięty słupek maja zawęża listę pojazdów i drugi wykres](/assets/images/xaf-ai-dashboardy.png)
 
-Użytkownik pisze „zrób mi dashboard: pojazdy, a obok polisy i koszty”. Otwiera się karta z trzema listami. Kliknięcie pojazdu zostawia na pozostałych tylko jego polisy i koszty.
+Użytkownik pisze „zrób mi dashboard: pojazdy, ich koszty i wykres kosztów”. Otwiera się karta z listami i wykresami. Kliknięcie pojazdu zostawia tylko jego koszty, a kliknięcie słupka maja zostawia na liście pojazdy, które miały koszty w maju.
 
 W kodzie nie ma przygotowanego dashboardu floty. Asystent składa widok z dowolnych tabel, które są ze sobą powiązane.
 
@@ -25,10 +25,11 @@ Drugi kłopot jest groźniejszy. Gdy model sam zgaduje, jak łączą się tabele
 | Użytkownik pisze | Co się dzieje |
 |---|---|
 | „Zrób mi dashboard: pojazdy, polisy i koszty” | otwiera się nowa karta |
+| „Zrób mi dashboard: pojazdy, koszty i wykres kosztów według miesiąca” | obok list pojawia się wykres |
 | „Jak zrobić dashboard?” | asystent odpowiada, nic nie powstaje |
 | „Zrób dashboard: klienci i ich faktury” | pada pytanie: nabywca czy płatnik? |
 
-Jedno kliknięcie zaznacza wiersz, dwuklik otwiera rekord. Bez zaznaczenia listy zależne są puste.
+Jedno kliknięcie zaznacza wiersz, dwuklik otwiera rekord. Bez zaznaczenia listy zależne są puste, a wykresy pokazują całość. Drugie kliknięcie tego samego słupka cofa zawężenie.
 
 ## Architektura
 
@@ -46,7 +47,14 @@ wiadomość → zgoda na utworzenie → model → narzędzie CreateDashboard
                                                      kontroler filtruje listy
 ```
 
-Przykład składa się z pięciu plików: `Relations.cs`, `Store.cs`, `Tools.cs`, `Views.cs` i `Link.cs`. **Kompiluje się z XAF 26.2.3 i .NET 10.** Szukanie powiązań uruchomiłem na XPO i EF Core (baza InMemory). Pozostałe pliki to uproszczona wersja kodu z mojej aplikacji i w tej postaci sprawdziłem tylko ich kompilację.
+Przykład składa się z ośmiu plików. Pięć tworzy dashboard z listami: `Relations.cs`, `Store.cs`, `Tools.cs`, `Views.cs` i `Link.cs`. Trzy dokładają wykresy: `Slices.cs`, `ChartState.cs` i `DashboardChart.razor`. **Całość kompiluje się z XAF 26.2.3 i .NET 10.**
+
+Co uruchomiłem:
+
+- szukanie powiązań na XPO i EF Core (baza InMemory),
+- wykresy na osobnej stronie Blazor, z XPO InMemory i zmyślonymi danymi: sumy, kliknięcie słupka i cofnięcie.
+
+Narzędzie, budowa widoku i kontroler to uproszczona wersja kodu z mojej aplikacji. W tej postaci sprawdziłem tylko ich kompilację. **Wykresy z tego wpisu działają na XPO.** W EF Core trzeba napisać zapytania grupujące inaczej.
 
 Pakiety: `DevExpress.ExpressApp.AI.Blazor`, `DevExpress.ExpressApp.Blazor`, `DevExpress.ExpressApp.Xpo` i `DevExpress.Persistent.BaseImpl.Xpo`. Potrzebujesz też działającego asystenta z `IChatClient` i systemu uprawnień XAF. Moduł AI ma w DevExpress status CTP, więc po aktualizacji sprawdź nazwy klas.
 
@@ -76,8 +84,12 @@ public class Cost(Session session) : BaseObject(session)
 {
     Vehicle? vehicle;
     decimal amount;
+    DateTime date;
+    string category = "";
     public Vehicle? Vehicle { get => vehicle; set => SetPropertyValue(nameof(Vehicle), ref vehicle, value); }
     public decimal Amount { get => amount; set => SetPropertyValue(nameof(Amount), ref amount, value); }
+    public DateTime Date { get => date; set => SetPropertyValue(nameof(Date), ref date, value); }
+    public string Category { get => category; set => SetPropertyValue(nameof(Category), ref category, value); }
 }
 ```
 
@@ -91,6 +103,7 @@ Każda klasa potrzebuje listy w modelu aplikacji, na przykład przez `[DefaultCl
 using DevExpress.Data.Filtering;
 using DevExpress.ExpressApp.DC;
 using DevExpress.ExpressApp.Security;
+using DevExpress.Xpo;
 
 namespace Demo;
 
@@ -105,6 +118,20 @@ public sealed record Relation(ITypeInfo Main, ITypeInfo Dependent, IReadOnlyList
     public CriteriaOperator ToCriteria(IReadOnlyCollection<object> keys) => keys.Count == 0
         ? Nothing
         : new InOperator($"{Path}.{Main.KeyMember.Name}", keys);
+
+    /// <summary>Dependent records whose main record meets the condition. XPO only.</summary>
+    public CriteriaOperator WhereMain(CriteriaOperator main)
+    {
+        var key = Main.KeyMember.Name;
+        return new JoinOperand(Main.Type.FullName, CriteriaOperator.And(new OperandProperty(key) == new OperandProperty($"^.{Path}.{key}"), main), Aggregate.Exists, null);
+    }
+
+    /// <summary>Main records that have at least one dependent record meeting the condition, e.g. vehicles with costs in May. XPO only.</summary>
+    public CriteriaOperator WhereDependent(CriteriaOperator own)
+    {
+        var key = Main.KeyMember.Name;
+        return new JoinOperand(Dependent.Type.FullName, CriteriaOperator.And(new OperandProperty($"{Path}.{key}") == new OperandProperty($"^.{key}"), own), Aggregate.Exists, null);
+    }
 }
 
 public static class RelationFinder
@@ -180,10 +207,10 @@ using DevExpress.ExpressApp;
 
 namespace Demo;
 
-/// <summary>One list. The first panel has no relation: it is the main list.</summary>
-public sealed record Panel(Type Entity, Relation? Relation)
+/// <summary>One list, or a chart when Chart is set. The first panel has no relation: it is the main list.</summary>
+public sealed record Panel(Type Entity, Relation? Relation, ChartSpec? Chart = null)
 {
-    public string Id => Entity.Name;
+    public string Id => Chart == null ? Entity.Name : $"{Entity.Name}_{Chart.DateField ?? Chart.CategoryField}";
 }
 
 public sealed record Dashboard(string Id, string Title, IReadOnlyList<Panel> Panels)
@@ -249,6 +276,7 @@ public sealed class DashboardAIToolsController : AIToolsControllerBase
 {
     [AIIntegrationTool]
     [Description("Creates a dashboard in a new tab: a main list and 1-3 lists filtered by its selection. "
+        + "Charts show sums and narrow the lists when clicked. "
         + "Use it ONLY when the user clearly asks for a dashboard. Pass tables only; the program finds the relations. "
         + "status=choice: ask the user about all relations in one message, then call again with paths. "
         + "Say the dashboard is ready only after status=opened.")]
@@ -256,23 +284,26 @@ public sealed class DashboardAIToolsController : AIToolsControllerBase
         [Description("Short title.")] string title,
         [Description("Class name of the main list, e.g. Vehicle.")] string mainEntity,
         [Description("Class names of the dependent lists, e.g. Policy, Cost.")] string[] dependents,
+        [Description("Charts, written as Table:SumField:GroupField, e.g. Cost:Amount:Date or Cost:Amount:Category. A date gives months.")] string[]? charts = null,
         [Description("Paths chosen by the user, written as Invoice:Payer. Omit on the first call.")] string[]? paths = null)
     {
         var result = "";
         // A tool call may arrive on another thread, and views belong to the Blazor circuit.
         await ((BlazorApplication)Application).InvokeAsync(() =>
         {
-            result = Create(title, mainEntity, dependents, paths ?? []);
+            result = Create(title, mainEntity, dependents, charts ?? [], paths ?? []);
             return Task.CompletedTask;
         });
         return result;
     }
 
-    string Create(string title, string mainEntity, string[] dependents, string[] paths)
+    string Create(string title, string mainEntity, string[] dependents, string[] charts, string[] paths)
     {
         var store = DashboardStore.Of(Application);
         if (!store.MayCreate)
             return Error("The user did not ask for a dashboard. Answer the question and offer one.");
+        if (charts.Length > 2)
+            return Error("Pass at most 2 charts.");
         if (dependents.Length is 0 or > 3 || dependents.Append(mainEntity).Distinct().Count() != dependents.Length + 1)
             return Error("Pass 1 to 3 different dependent lists.");
         if (Resolve(mainEntity) is not { } main)
@@ -297,13 +328,25 @@ public sealed class DashboardAIToolsController : AIToolsControllerBase
         if (choices.Count > 0)
             return Json(new { status = "choice", choices });
 
+        foreach (var text in charts)
+        {
+            var parts = text.Split(':');
+            var list = panels.Skip(1).FirstOrDefault(panel => panel.Entity.Name == parts[0]);
+            if (parts.Length != 3 || list == null)
+                return Error($"Chart {text}: use Table:SumField:GroupField and put the table in dependents too.");
+            if (ChartOf(XafTypesInfo.Instance.FindTypeInfo(list.Entity), parts[1], parts[2]) is not { } chart)
+                return Error($"Chart {text}: the sum needs a decimal field, the group a date or a text field, and the user must be allowed to read both.");
+            panels.Add(list with { Chart = chart });
+        }
+
         var dashboard = new Dashboard(Dashboard.NewId(), title, panels);
         store.Save(dashboard);
         var view = DashboardViews.Create(Application, dashboard);
         Application.ShowViewStrategy.ShowView(new ShowViewParameters(view) { TargetWindow = TargetWindow.NewWindow },
             new ShowViewSource(Application.MainWindow, null));
         // The tab limit can stop XAF without an exception, so check what is really there.
-        if (view.Items.OfType<DashboardViewItem>().Count(item => item.InnerView is ListView) != panels.Count)
+        if (view.Items.OfType<DashboardViewItem>().Count(item => item.InnerView is ListView) != panels.Count(panel => panel.Chart == null)
+            || panels.Any(panel => panel.Chart != null && ChartState.Of(view.FindItem(panel.Id)) == null))
         {
             store.Forget(dashboard);
             return Error("The program did not show the dashboard. Ask the user to close some tabs.");
@@ -311,6 +354,19 @@ public sealed class DashboardAIToolsController : AIToolsControllerBase
         store.UseConsent();
         return Json(new { status = "opened", title, panels = panels.Select(panel => new { entity = panel.Id, path = panel.Relation?.Path }) });
     }
+
+    ChartSpec? ChartOf(ITypeInfo type, string sum, string group)
+    {
+        if (type.FindMember(sum) is not { IsPersistent: true } measure || measure.MemberType != typeof(decimal) || !CanRead(type, measure)
+            || type.FindMember(group) is not { IsPersistent: true } field || !CanRead(type, field))
+            return null;
+        var title = $"{CaptionOf(type, sum)}: {CaptionOf(type, group)}";
+        var firstMonth = new DateTime(DateTime.Today.Year, DateTime.Today.Month, 1).AddMonths(-11);
+        return field.MemberType == typeof(DateTime) ? new(title, sum, group, null, firstMonth, DateTime.Today)
+            : field.MemberType == typeof(string) ? new(title, sum, null, group) : null;
+    }
+
+    string CaptionOf(ITypeInfo type, string member) => Application.Model.BOModel.GetClass(type.Type)?.FindMember(member)?.Caption ?? member;
 
     ITypeInfo? Resolve(string name) => XafTypesInfo.Instance.PersistentTypes.FirstOrDefault(info =>
         info.Name == name && Application.Model.BOModel.GetClass(info.Type)?.DefaultListView != null
@@ -347,6 +403,7 @@ O prawo do odczytu pytaj dla pola. Dla samego typu XAF potrafi odpowiedzieć „
 
 ```csharp
 using DevExpress.ExpressApp;
+using DevExpress.ExpressApp.Blazor.Editors;
 using DevExpress.ExpressApp.Editors;
 using DevExpress.ExpressApp.Layout;
 using DevExpress.ExpressApp.Model;
@@ -365,8 +422,10 @@ public static class DashboardViews
         var model = (IModelApplication)((ModelNode)application.Model).CreatorInstance.CreateModelApplication();
         ((IModelSources)model).EditorDescriptors = ((IModelSources)application.Model).EditorDescriptors;
         // XAF looks for the class of a panel in the model the view belongs to.
-        var panelItem = application.Model.ViewItems.First(item => typeof(DashboardViewItem).IsAssignableFrom(item.DefaultItemType));
-        model.AddNode<IModelRegisteredViewItems>("ViewItems").AddNode<IModelRegisteredViewItem>(panelItem.Name).DefaultItemType = panelItem.DefaultItemType;
+        var registered = model.AddNode<IModelRegisteredViewItems>("ViewItems");
+        Register<DashboardViewItem>(typeof(DashboardViewItem));
+        // The registry may point to a base class that draws nothing, so name the Blazor class.
+        Register<ControlViewItem>(typeof(BlazorControlViewItem));
 
         var view = model.AddNode<IModelViews>("Views").AddNode<IModelDashboardView>(dashboard.Id);
         view.Caption = dashboard.Title;
@@ -376,14 +435,25 @@ public static class DashboardViews
         for (var index = 0; index < dashboard.Panels.Count; index++)
         {
             var panel = dashboard.Panels[index];
-            var item = items.AddNode<IModelDashboardViewItem>(panel.Id);
-            item.Caption = application.Model.BOModel.GetClass(panel.Entity).Caption;
+            IModelViewItem item;
+            if (panel.Chart == null)
+                item = items.AddNode<IModelDashboardViewItem>(panel.Id);
+            else
+            {
+                var control = items.AddNode<IModelControlDetailItem>(panel.Id);
+                control.ControlTypeName = typeof(DashboardChart).FullName;
+                item = control;
+            }
+            item.Caption = panel.Chart?.Title ?? application.Model.BOModel.GetClass(panel.Entity).Caption;
             var cell = (index == 0 ? root : others).AddNode<IModelLayoutViewItem>(panel.Id);
             cell.ViewItem = item;
             cell.Index = index;
-            cell.ShowCaption = true;
+            cell.ShowCaption = panel.Chart == null;
         }
         return view;
+
+        void Register<T>(Type type) => registered.AddNode<IModelRegisteredViewItem>(
+            application.Model.ViewItems.First(item => typeof(T).IsAssignableFrom(item.DefaultItemType)).Name).DefaultItemType = type;
     }
 
     static IModelLayoutGroup AddGroup(IModelNode parent, string id, FlowDirection direction, int index)
@@ -405,21 +475,25 @@ Każdy dashboard ma własny identyfikator widoku z `Guid`. Przy wspólnym identy
 ## Krok 6. Współpraca list
 
 ```csharp
+using DevExpress.Data.Filtering;
 using DevExpress.ExpressApp;
 using DevExpress.ExpressApp.Blazor;
 using DevExpress.ExpressApp.Blazor.Editors;
 using DevExpress.ExpressApp.Blazor.SystemModule;
 using DevExpress.ExpressApp.Editors;
+using DevExpress.ExpressApp.Xpo;
 
 namespace Demo;
 
-/// <summary>Puts the lists on the dashboard and filters the dependent ones by the selection.</summary>
+/// <summary>Puts the lists and charts on the dashboard. A selected row and a clicked bar narrow the rest.</summary>
 public sealed class DashboardLinkController : ViewController<DashboardView>
 {
     // Our own key: the saved filter and other criteria of the list stay untouched.
     const string CriteriaKey = "AssistantDashboard";
+    const string PickKey = "AssistantDashboardPick";
     const int MaxSelected = 200;
     readonly List<(Panel Panel, ListView List)> lists = [];
+    readonly List<(Panel Panel, ChartState State)> charts = [];
 
     protected override void OnActivated()
     {
@@ -427,7 +501,54 @@ public sealed class DashboardLinkController : ViewController<DashboardView>
         if (DashboardStore.Of(Application).Find(View.Id) is not { } dashboard)
             return;
         foreach (var panel in dashboard.Panels)
-            lists.Add((panel, Place(panel, (DashboardViewItem)View.FindItem(panel.Id))));
+            if (panel.Chart == null)
+                lists.Add((panel, Place(panel, (DashboardViewItem)View.FindItem(panel.Id))));
+            else
+                charts.Add((panel, PlaceChart(panel, View.FindItem(panel.Id))));
+    }
+
+    ChartState PlaceChart(Panel panel, ViewItem item)
+    {
+        var state = new ChartState(panel.Chart!.Title, scope =>
+        {
+            // The object space of the signed-in user: the database adds up only the records this user may read.
+            using var space = (XPObjectSpace)Application.CreateObjectSpace(panel.Entity);
+            return SliceQuery.Read(space.Session, panel.Entity, panel.Chart, scope);
+        });
+        state.AttachTo(item);
+        state.PickChanged += OnPick;
+        return state;
+    }
+
+    // The bar of a chart narrows the main list to records that have something in this bar.
+    void OnPick(ChartState source)
+    {
+        foreach (var (_, other) in charts.Where(entry => entry.State != source))
+            other.ClearPick();
+        var main = lists.Single(entry => entry.Panel.Relation == null).List;
+        var relation = charts.Single(entry => entry.State == source).Panel.Relation!;
+        // A row selected before may disappear from the narrowed list, so start with nothing selected.
+        (main.Editor as DxGridListEditorBase)?.UnselectAll();
+        if (source.Picked is { } picked)
+            main.CollectionSource.Criteria[PickKey] = relation.WhereDependent(picked.Own!);
+        else
+            main.CollectionSource.Criteria.Remove(PickKey);
+        NarrowCharts([]);
+    }
+
+    void NarrowCharts(List<object> keys)
+    {
+        var source = charts.FirstOrDefault(entry => entry.State.Picked != null);
+        foreach (var (panel, state) in charts)
+        {
+            // Nothing selected means the whole table, unlike a dependent list.
+            var scope = keys.Count == 0 ? null : panel.Relation!.ToCriteria(keys);
+            // The clicked chart keeps all its bars. Otherwise there would be only one left.
+            if (source.State != null && source.State != state)
+                scope = CriteriaOperator.And(scope, panel.Entity == source.Panel.Entity ? source.State.Picked!.Own
+                    : keys.Count == 0 ? panel.Relation!.WhereMain(source.Panel.Relation!.WhereDependent(source.State.Picked!.Own!)) : null);
+            state.Narrow(scope);
+        }
     }
 
     ListView Place(Panel panel, DashboardViewItem item)
@@ -463,13 +584,18 @@ public sealed class DashboardLinkController : ViewController<DashboardView>
         foreach (var (panel, list) in lists)
             if (panel.Relation is { } relation && relation.Main.Type == parent.ObjectTypeInfo.Type)
                 list.CollectionSource.Criteria[CriteriaKey] = relation.ToCriteria(keys);
+        if (ReferenceEquals(parent, lists.Single(entry => entry.Panel.Relation == null).List))
+            NarrowCharts(keys);
     }
 
     protected override void OnDeactivated()
     {
         foreach (var (_, list) in lists)
             list.SelectionChanged -= OnSelectionChanged;
+        foreach (var (_, state) in charts)
+            state.PickChanged -= OnPick;
         lists.Clear();
+        charts.Clear();
         base.OnDeactivated();
     }
 }
@@ -517,9 +643,249 @@ W tym przykładzie filtruje tylko lista główna. Łańcuch A → B → C wymaga
 
 ## Krok 7. Wykresy, kafelki i tabela przestawna
 
-<!-- DO UZUPEŁNIENIA 2: cały rozdział. Kod i zrzuty dopiero po testach tej części: kafelki z liczbami, wykres w czasie, wykres podziału, tabela przestawna, kliknięcie słupka zawęża listę. -->
+Same listy to za mało. Wykres pokazuje, gdzie szukać, a lista pokazuje konkretne rekordy.
 
-*Ten rozdział jest w przygotowaniu.*
+Model podaje wykres jako krótki tekst: `Cost:Amount:Date` albo `Cost:Amount:Category`. Kod sprawdza, czy pola istnieją, mają właściwy typ i czy użytkownik może je czytać. Data daje słupki miesięcy, a tekst daje siedem największych grup.
+
+### Sumy liczy baza
+
+```csharp
+using System.Globalization;
+using DevExpress.Data.Filtering;
+using DevExpress.Xpo;
+using DevExpress.Xpo.DB;
+
+namespace Demo;
+
+/// <summary>What the chart shows: a sum over months, or a sum per category.</summary>
+public sealed record ChartSpec(string Title, string SumOf, string? DateField, string? CategoryField, DateTime? From = null, DateTime? To = null);
+
+/// <summary>One bar. Own finds exactly the records counted in it. Null: the "other" bar, which cannot be clicked.</summary>
+public sealed record Slice(string Caption, decimal Value, CriteriaOperator? Own);
+
+/// <summary>Groups in the database. Never loads the records to add them up in memory.</summary>
+public static class SliceQuery
+{
+    const int MaxBars = 7;
+
+    public static List<Slice> Read(Session session, Type type, ChartSpec spec, CriteriaOperator? scope)
+    {
+        var period = Period(spec);
+        var where = CriteriaOperator.And(period, scope);
+        return spec.DateField is { } date
+            ? ByMonth(session, type, spec, date, where, period)
+            : ByCategory(session, type, spec, spec.CategoryField!, where, period);
+    }
+
+    // The last day counts as a whole.
+    static CriteriaOperator? Period(ChartSpec spec)
+    {
+        if (spec.DateField is not { } name)
+            return null;
+        var date = new OperandProperty(name);
+        CriteriaOperator? from = spec.From is { } first ? date >= first : null;
+        CriteriaOperator? to = spec.To is { } last ? date < last.AddDays(1) : null;
+        return CriteriaOperator.And(from, to);
+    }
+
+    static List<Slice> ByMonth(Session session, Type type, ChartSpec spec, string date, CriteriaOperator? where, CriteriaOperator? period)
+    {
+        // Year and month are separate columns: an expression with constants can fail in GROUP BY on SQL Server.
+        var year = new FunctionOperator(FunctionOperatorType.GetYear, new OperandProperty(date));
+        var month = new FunctionOperator(FunctionOperatorType.GetMonth, new OperandProperty(date));
+        using var view = new XPView(session, type) { Criteria = where };
+        view.Properties.Add(new ViewProperty("Year", SortDirection.Ascending, year, true, true));
+        view.Properties.Add(new ViewProperty("Month", SortDirection.Ascending, month, true, true));
+        view.Properties.Add(new ViewProperty("Value", SortDirection.None, $"Sum([{spec.SumOf}])", false, true));
+        return [.. view.Cast<ViewRecord>().Where(row => row["Year"] != null).Select(row =>
+        {
+            int y = Convert.ToInt32(row["Year"]), m = Convert.ToInt32(row["Month"]);
+            // The period belongs to the condition. Without it, clicking the current month also shows days the bar did not count.
+            var own = CriteriaOperator.And(period, year == new OperandValue(y), month == new OperandValue(m));
+            return new Slice(new DateTime(y, m, 1).ToString("MMM yyyy", CultureInfo.CurrentCulture), Convert.ToDecimal(row["Value"]), own);
+        })];
+    }
+
+    static List<Slice> ByCategory(Session session, Type type, ChartSpec spec, string category, CriteriaOperator? where, CriteriaOperator? period)
+    {
+        // The database returns only the largest groups, so thousands of customers are not a problem.
+        using var view = new XPView(session, type) { Criteria = where, TopReturnedRecords = MaxBars };
+        view.Properties.Add(new ViewProperty("Key", SortDirection.None, new OperandProperty(category), true, true));
+        view.Properties.Add(new ViewProperty("Value", SortDirection.Descending, $"Sum([{spec.SumOf}])", false, true));
+        var slices = view.Cast<ViewRecord>().Select(row => new Slice(row["Key"]?.ToString() ?? "(brak)", Convert.ToDecimal(row["Value"]),
+            CriteriaOperator.And(period, row["Key"] is { } key ? new OperandProperty(category) == new OperandValue(key) : new OperandProperty(category).IsNull()))).ToList();
+        var total = Convert.ToDecimal(session.Evaluate(type, CriteriaOperator.Parse($"Sum([{spec.SumOf}])"), where) ?? 0m);
+        var other = total - slices.Sum(slice => slice.Value);
+        if (slices.Count == MaxBars && other != 0)
+            slices.Add(new Slice("pozostałe", other, null));
+        return slices;
+    }
+}
+```
+
+Każdy słupek niesie własny warunek `Own`. Znajduje on dokładnie te rekordy, które słupek policzył. Dlatego jest w nim także okres wykresu. Bez niego kliknięcie bieżącego miesiąca pokaże również dni, których słupek nie objął.
+
+Suma „pozostałe” to różnica między całością a siedmioma słupkami. Nie trzeba wczytywać tysięcy klientów, żeby ją policzyć.
+
+### Stan wykresu
+
+```csharp
+using System.Runtime.CompilerServices;
+using DevExpress.Data.Filtering;
+using DevExpress.ExpressApp.Editors;
+
+namespace Demo;
+
+/// <summary>State of one chart. The controller says what narrows it; the component asks for the numbers.</summary>
+public sealed class ChartState(string title, Func<CriteriaOperator?, List<Slice>> read)
+{
+    static readonly ConditionalWeakTable<ViewItem, ChartState> States = new();
+    CriteriaOperator? scope;
+
+    public static ChartState? Of(ViewItem? item) => item != null && States.TryGetValue(item, out var state) ? state : null;
+    public void AttachTo(ViewItem item) => States.AddOrUpdate(item, this);
+
+    public string Title => title;
+    public IReadOnlyList<Slice> Slices { get; private set; } = [];
+    /// <summary>The clicked bar. It narrows the others; this chart only highlights it.</summary>
+    public Slice? Picked { get; private set; }
+    /// <summary>Grows with every change, so a component can tell that its waiting query is out of date.</summary>
+    public int Version { get; private set; } = 1;
+
+    public event Action? Changed;
+    public event Action<ChartState>? PickChanged;
+
+    public void Narrow(CriteriaOperator? criteria)
+    {
+        if (Equals(scope, criteria))
+            return;
+        scope = criteria;
+        Version++;
+        Changed?.Invoke();
+    }
+
+    public void Load() => Slices = read(scope);
+
+    /// <summary>The first click narrows the other elements, the second one brings everything back.</summary>
+    public void Pick(string caption)
+    {
+        var clicked = Slices.FirstOrDefault(slice => slice.Caption == caption && slice.Own is not null);
+        if (clicked == null)
+            return;
+        Picked = Picked?.Caption == caption ? null : clicked;
+        Changed?.Invoke();
+        PickChanged?.Invoke(this);
+    }
+
+    public void ClearPick()
+    {
+        if (Picked == null)
+            return;
+        Picked = null;
+        Changed?.Invoke();
+    }
+}
+```
+
+Kontroler mówi, co zawęża wykres. Komponent prosi o liczby. Numer `Version` rośnie przy każdej zmianie, więc szybkie przejście po wierszach listy liczy tylko ostatni stan.
+
+### Komponent
+
+```razor
+@namespace Demo
+@using DevExpress.Blazor
+@using DevExpress.ExpressApp.Blazor.Editors
+@implements IDisposable
+
+@if (State != null)
+{
+    <section class="dashboard-chart" aria-busy="@(busy ? "true" : "false")">
+        <h4>@State.Title</h4>
+        @if (State.Slices.Count == 0)
+        {
+            <p role="status">@(busy ? "Liczę dane…" : "Brak danych dla tego zakresu.")</p>
+        }
+        else
+        {
+            @* CustomizeSeriesPoint runs only when the chart is drawn, so a new pick needs a new chart. *@
+            <DxChart @key="@State.Picked" Data="@State.Slices" Width="100%" Height="100%" SeriesClick="@Clicked" CustomizeSeriesPoint="@Highlight">
+                <DxChartBarSeries ArgumentField="@((Slice slice) => slice.Caption)" ValueField="@((Slice slice) => slice.Value)" />
+                <DxChartLegend Visible="false" />
+            </DxChart>
+        }
+    </section>
+}
+
+@code {
+    int loaded;
+    bool busy, disposed;
+
+    /// <summary>XAF passes the view item that hosts the component.</summary>
+    [CascadingParameter] public BlazorControlViewItem? Owner { get; set; }
+    [Parameter] public ChartState? State { get; set; }
+
+    protected override async Task OnInitializedAsync()
+    {
+        State ??= ChartState.Of(Owner);
+        if (State == null)
+            return;
+        State.Changed += OnChanged;
+        await LoadAsync();
+    }
+
+    void OnChanged() => _ = InvokeAsync(LoadAsync);
+
+    async Task LoadAsync()
+    {
+        var version = State!.Version;
+        busy = version != loaded;
+        StateHasChanged();
+        if (!busy)
+            return;
+        // Moving quickly over the rows of the list calculates only the last one.
+        await Task.Delay(150);
+        if (disposed || version != State.Version || version == loaded)
+            return;
+        loaded = version;
+        State.Load();
+        busy = false;
+        StateHasChanged();
+    }
+
+    void Clicked(ChartSeriesClickEventArgs args) => State!.Pick(args.Point.Argument.ToString()!);
+
+    void Highlight(ChartSeriesPointCustomizationSettings point)
+    {
+        if (State!.Picked is { } picked && point.Point.Argument.ToString() != picked.Caption)
+            point.PointAppearance.Color = System.Drawing.Color.FromArgb(0xC5, 0xDC, 0xF7);
+    }
+
+    public void Dispose()
+    {
+        disposed = true;
+        if (State != null)
+            State.Changed -= OnChanged;
+    }
+}
+```
+
+Dopisz w `_Imports.razor` przestrzenie `Microsoft.AspNetCore.Components` i `Microsoft.AspNetCore.Components.Web`.
+
+XAF umieszcza komponent na dashboardzie przez `IModelControlDetailItem` i `ControlTypeName`. Tę część widać w kroku 5. Komponent dostaje swój element widoku jako parametr kaskadowy `Owner` i po nim znajduje stan.
+
+### Kliknięcie słupka
+
+Robi to `OnPick` z kroku 6. Kierunek jest odwrotny niż przy zaznaczeniu wiersza: warunek na koszty trzeba zamienić na warunek na pojazdy. Służy do tego `Relation.WhereDependent`, czyli `JoinOperand` z XPO: „pojazdy, które mają co najmniej jeden taki koszt”.
+
+Kliknięty wykres sam się nie zawęża. Inaczej zostałby na nim jeden słupek i nie dałoby się wybrać innego miesiąca.
+
+![Po zaznaczeniu pojazdu oba wykresy pokazują tylko jego koszty](/assets/images/xaf-ai-dashboardy-wiersz.png)
+
+Na zrzutach są zmyślone dane i osobna strona Blazor z tymi samymi klasami. W XAF lista jest zwykłym `ListView`.
+
+### Kafelki i tabela przestawna
+
+Kafelek to to samo zapytanie bez grupowania: jedna suma i podpis. Tabela przestawna to zapytanie z dwiema grupami i `DxPivotTable`. Oba elementy podłącz tak jak wykres: własny stan, ten sam `Narrow`. W mojej aplikacji działają, w tym przykładzie ich nie ma.
 
 ## Błędy, które popełniłem
 
@@ -535,9 +901,15 @@ Pierwszą wersję sprawdziłem w przeglądarce jedenastoma poleceniami. Przeszł
 
 **Trzy tabele to za mało.** Test liczył listy i sprawdzał filtrowanie. Nie sprawdzał, czy ktoś chciałby na to patrzeć. Odbiorca oczekiwał liczb i wykresów, a dostał surowe siatki.
 
-Po poprawkach przeszły testy automatyczne. Powtórki w przeglądarce jeszcze nie było.
+Po poprawkach dołożyłem wykresy i powtórzyłem próby na prawdziwych danych. Pięć prostych poleceń „zrób mi dashboard …” dało pięć dashboardów, każdy w 15–27 sekund, a trzy przeszły test w całości. Z jedenastu trudniejszych poleceń znów przeszło pięć. Wyszły nowe błędy.
 
-<!-- DO UZUPEŁNIENIA 3: wynik powtórzonych 11 poleceń po poprawkach. -->
+**Data, której nikt nie wypełnia.** Kod wybrał pole „Data transakcji”, bo pasowało z nazwy. W bazie było puste, więc koszty wyszły 0 zł. Zanim użyjesz pola daty, zapytaj bazę, czy ma w nim jakieś wartości.
+
+**Słupek i lista pokazywały różne liczby.** Wykres kończył się 26 dnia miesiąca, a kliknięcie filtrowało cały miesiąc. Stąd okres w warunku `Own`.
+
+**Wykres kołowy z jedną wartością.** Lista była już zawężona do aktywnych pojazdów, więc podział według statusu nic nie mówił. Pomijaj kategorię, która w danym zakresie ma mniej niż dwie wartości.
+
+**Asystent nadal za dużo pytał.** Przy kilku drogach czekał na odpowiedź i nie budował nic. Zmieniam to: program wybierze najprostszą drogę, od razu pokaże dashboard i napisze, co wybrał. Kod w tym wpisie jeszcze pyta.
 
 ## Testy
 
@@ -556,10 +928,11 @@ Zanim zaczniesz, puść te same polecenia na obecnej wersji asystenta. Będziesz
 3. Dodaj zgodę na utworzenie i podłącz ją przed modelem.
 4. Dodaj narzędzie i trzy statusy: `opened`, `choice`, `error`.
 5. Dodaj budowę widoku i kontroler, który filtruje listy.
-6. Obsłuż F5: adres wskazuje widok, którego nie ma w modelu. Robi to `DashboardShortcutController`.
-7. Porównaj kolumny i filtr zwykłych list przed próbą i po niej.
-8. Sprawdź użytkownika z ograniczonymi prawami.
-9. Powtórz polecenia z punktu 1 w przeglądarce i obejrzyj zrzuty.
+6. Dodaj wykresy i sprawdź, że lista po kliknięciu słupka ma dokładnie te rekordy, które słupek policzył.
+7. Obsłuż F5: adres wskazuje widok, którego nie ma w modelu. Robi to `DashboardShortcutController`.
+8. Porównaj kolumny i filtr zwykłych list przed próbą i po niej.
+9. Sprawdź użytkownika z ograniczonymi prawami.
+10. Powtórz polecenia z punktu 1 w przeglądarce i obejrzyj zrzuty.
 
 Dashboard z tego wpisu żyje do końca sesji. Opis w rekordzie `Dashboard` da się zapisać jako JSON, ale przy otwieraniu trzeba od nowa sprawdzić tabele, ścieżki i prawa.
 
